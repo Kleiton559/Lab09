@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Altair 8800 — Emulador Intel 8080 (parcial)</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>ALTAIR 8800 <span>· emulador didático do Intel 8080 (subconjunto)</span></h1>
+      <p>Laboratório “Emulação do Altair 8800 numa aplicação Web” — toda a emulação corre localmente no navegador.</p>
+    </header>
+
+    <main class="layout">
+      <section class="col-main">
+        <!-- Painel frontal (construído por js/ui/ui.js) -->
+        <div class="front-panel" role="group" aria-label="Painel frontal do Altair 8800">
+          <div class="fp-title">ALTAIR 8800</div>
+          <div class="leds-row" aria-label="Indicadores">
+            <div class="led-group">
+              <h3>ENDEREÇO <small id="addr-text">0000h</small></h3>
+              <div class="leds" id="addr-leds"></div>
+            </div>
+            <div class="led-group">
+              <h3>DADOS <small id="data-text">00h</small></h3>
+              <div class="leds" id="data-leds"></div>
+            </div>
+          </div>
+          <div class="switches-block">
+            <h3>INTERRUPTORES <small id="sw-text">0000h</small></h3>
+            <div class="switches" id="switches"></div>
+            <p class="hint">A7–A0 (a verde) também são os interruptores de dados. Teclado: Tab, ← → e Espaço/Enter.</p>
+          </div>
+          <div class="levers" role="group" aria-label="Comandos">
+            <button type="button" class="lever" data-cmd="examine">EXAMINE</button>
+            <button type="button" class="lever" data-cmd="examineNext">EXAMINE NEXT</button>
+            <button type="button" class="lever" data-cmd="deposit">DEPOSIT</button>
+            <button type="button" class="lever" data-cmd="depositNext">DEPOSIT NEXT</button>
+            <button type="button" class="lever run" data-cmd="run">RUN</button>
+            <button type="button" class="lever stop" data-cmd="stop">STOP</button>
+            <button type="button" class="lever" data-cmd="singleStep">SINGLE STEP</button>
+            <button type="button" class="lever reset" data-cmd="reset">RESET</button>
+          </div>
+        </div>
+
+        <!-- Estado da máquina -->
+        <section class="card" aria-label="Estado da máquina">
+          <div class="status-row">
+            <span id="state-badge" class="state-badge paused" role="status">● PAUSED</span>
+            <span id="state-desc" class="state-desc"></span>
+            <span id="state-meta" class="state-meta"></span>
+            <button type="button" id="btn-init" class="btn danger" title="Limpa memória, registos, flags, PC e SP (diferente de RESET)">Inicializar máquina</button>
+          </div>
+          <p id="message" class="message" aria-live="polite"></p>
+          <p id="error" class="error hidden" role="alert"></p>
+          <p class="hint">RESET: PC=0000h, sai de HALTED/ERROR, endereço de inspeção=0; preserva memória, registos e flags. Inicializar máquina: apaga tudo.</p>
+        </section>
+
+        <section class="card" aria-label="Execution History">
+          <h2>Execution History <small id="hist-count"></small></h2>
+          <p id="hist-empty" class="hint">Ainda sem instruções executadas.</p>
+          <div class="scroll-y" id="hist-wrap">
+            <table class="hist">
+              <thead><tr><th>PC antes</th><th>Op</th><th>Bytes</th><th>Instrução</th><th>Descrição</th><th>Registos</th><th>Flags</th><th>Memória</th><th>PC depois</th></tr></thead>
+              <tbody id="hist-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <aside class="col-side">
+        <section class="card" aria-label="Registos e flags">
+          <h2>Registos da CPU</h2>
+          <div class="reg-grid" id="regs8"></div>
+          <div class="reg-grid wide" id="regs16"></div>
+          <h2>Flags</h2>
+          <div class="flags" id="flags"></div>
+        </section>
+
+        <section class="card" aria-label="Instruction Inspector">
+          <h2>Instruction Inspector <small>(instrução em PC)</small></h2>
+          <dl class="kv" id="inspector"></dl>
+          <p id="inspector-asm" class="asm"></p>
+        </section>
+
+        <section class="card" aria-label="Memory Viewer">
+          <h2>Memory Viewer</h2>
+          <div class="mv-controls">
+            <label>Ir para (hex) <input id="mv-input" value="0000" maxlength="5" aria-label="Endereço hexadecimal" /></label>
+            <button type="button" class="btn" id="mv-go">Ir</button>
+            <button type="button" class="btn" id="mv-prev" aria-label="Página anterior">◀ 100h</button>
+            <button type="button" class="btn" id="mv-next" aria-label="Página seguinte">100h ▶</button>
+            <button type="button" class="btn" id="mv-pc">PC</button>
+            <button type="button" class="btn" id="mv-exam">Inspeção</button>
+          </div>
+          <p id="mv-error" class="error hidden" role="alert"></p>
+          <div class="scroll-x"><table class="mem" id="mem"></table></div>
+          <p class="hint legend"><span class="pc">PC</span> <span class="exam">inspeção</span> <span class="chg">alterado</span></p>
+        </section>
+
+        <section class="card" aria-label="Hex Loader">
+          <h2>Hex Loader</h2>
+          <label class="field">Endereço inicial (hex) <input id="hl-addr" value="0000" maxlength="5" /></label>
+          <label class="field">Bytes (hex, separados por espaços)
+            <textarea id="hl-bytes" rows="3" spellcheck="false">3E 05 06 03 80 32 80 00 76</textarea>
+          </label>
+          <label class="check"><input type="checkbox" id="hl-pc" checked /> Definir PC = endereço inicial</label>
+          <button type="button" class="btn primary" id="hl-load">Carregar na memória</button>
+          <p id="hl-msg" class="hidden"></p>
+        </section>
+
+        <section class="card" aria-label="Program Examples">
+          <h2>Programas de demonstração</h2>
+          <div id="examples"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Scripts clássicos (funciona abrindo index.html diretamente, sem servidor) -->
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/memory.js"></script>
+  <script src="js/core/flags.js"></script>
+  <script src="js/core/registers.js"></script>
+  <script src="js/core/alu.js"></script>
+  <script src="js/core/decoder.js"></script>
+  <script src="js/core/disassembler.js"></script>
+  <script src="js/core/executor.js"></script>
+  <script src="js/core/cpu.js"></script>
+  <script src="js/core/emulator.js"></script>
+  <script src="js/panel/front-panel-controller.js"></script>
+  <script src="js/programs.js"></script>
+  <script src="js/ui/ui.js"></script>
+</body>
+</html>
